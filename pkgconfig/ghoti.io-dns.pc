@@ -1,0 +1,7 @@
+Name: Ghoti.io DNS(BRANCH)
+Description: A DNS message codec: queries and responses as bytes in and bytes out, with no I/O
+Version: (VERSION)
+URL: https://github.com/Ghoti-io/dns
+Libs: -L(PC_LIB_DIR) -l(SUITE)-(PROJECT)(BRANCH)
+CFlags: -I(PC_INCLUDE_DIR)
+Requires: (REQUIRES)
