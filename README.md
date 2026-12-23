@@ -1,121 +1,80 @@
 # Ghoti.io DNS
 
-A DNS message codec (`GDNS`): DNS queries and responses as bytes in and bytes
-out, with no I/O. It never opens a socket, reads a clock or starts a thread, so
-it can be tested and fuzzed without a network. The stub resolver that sends its
-queries is [dns-client](https://github.com/Ghoti-io/dns-client). It is part of
-the [Ghoti.io suite](https://github.com/Ghoti-io/suite).
+**This library does not do anything useful yet.** It builds and installs, but it
+cannot read or write a DNS message.
 
-## Status
+It is meant to become the part that turns DNS questions and answers into bytes
+and back, without touching the network. It is written in C17, works from C++,
+and is part of the [Ghoti.io suite](https://github.com/Ghoti-io/suite).
 
-**Scaffold only.** Nothing under *Scope* is implemented yet. The library
-builds, installs, reports its version, and carries the suite's result
-vocabulary and allocator, and its gates and test harnesses are in place for the
-code to come. No interface is stable until the suite's first release.
+## What's planned
 
-## Scope
+- Writing questions and reading answers.
+- The common record types: addresses (A and AAAA), mail servers (MX), text (TXT),
+  and service records (SVCB and HTTPS).
+- Limits, so that a hostile answer is refused.
 
-What the library is for, as planned:
+Sending the questions will be the job of
+[DNS Client](https://github.com/Ghoti-io/dns-client), which is not written yet
+either. To look up a host's addresses today, use `resolver.h` in
+[CUtil](https://github.com/Ghoti-io/cutil).
 
-- **Messages.** Encoding a query and decoding a response in the DNS message
-  format (RFC 1035): the header and the question, answer, authority and
-  additional sections, with compressed names read strictly.
-- **Records.** The types its callers need: addresses (A and AAAA), mail
-  exchangers (MX), text records (TXT, which carry SPF, DKIM and DMARC policies
-  and ACME DNS-01 challenges), and the service-binding records (SVCB and HTTPS,
-  RFC 9460) a connection can use. Other types are added when a caller needs
-  one.
-- **Limits.** A limits structure caps every quantity a message can make
-  unbounded - its size, its record counts, the length of a name - so that a
-  hostile answer is refused rather than truncated.
+The [design](documentation/design.md) has the details, and what is left out.
 
-A recursive resolver, DNSSEC validation, and DNS over TLS or over HTTPS are
-left out until a caller needs them. Sending a query and waiting for its answer
-is `dns-client`'s.
+## What's there today
 
-## Where it sits
+Only the parts every Ghoti.io library shares. The library has not had its first
+release, so even these can still change.
 
-The Ghoti.io network libraries are built in four layers:
+- The version: `gdns_version_string()` and `gdns_version_number()` in
+  [`dns.h`](include/ghoti.io/dns/dns.h).
+- Result codes and their text: `gdns_result_string()` in
+  [`core.h`](include/ghoti.io/dns/core.h).
+- A way to plug in your own memory allocator, in
+  [`allocator.h`](include/ghoti.io/dns/allocator.h).
 
-1. **Operating-system primitives** in
-   [cutil](https://github.com/Ghoti-io/cutil): sockets, the event loop, and the
-   system resolver.
-2. **Codecs**, one library per protocol family, with no I/O: bytes in and bytes
-   out, testable and fuzzable without a network.
-   [http](https://github.com/Ghoti-io/http),
-   [tls](https://github.com/Ghoti-io/tls) and `dns` are codecs.
-3. **The connection layer**, [net](https://github.com/Ghoti-io/net): dialing,
-   listening, byte streams, deadlines, memory accounting and TLS wrapping. It
-   holds nothing specific to one protocol.
-4. **Runtimes**, one per protocol and role, each a codec joined to `net`:
-   [http-server](https://github.com/Ghoti-io/http-server),
-   [http-client](https://github.com/Ghoti-io/http-client) and `dns-client`.
-
-A codec takes the bare protocol name, its runtimes take `<protocol>-server` and
-`<protocol>-client`, and the connection layer has the one neutral name.
-
-This library is layer 2, a codec. It depends on `cutil` alone.
-
-## Dependencies
-
-It depends on `cutil` alone, for the allocator, and that is the whole of its
-planned dependencies: a codec does no I/O. pkg-config is the only way the
-library finds another; a dependency it cannot find is a hard error naming the
-fix.
-
-## Example
+This program prints the version:
 
 ```c
 #include <ghoti.io/dns/dns.h>
-
 #include <stdio.h>
 
 int main(void) {
-  printf("Ghoti.io DNS %s (0x%06x)\n", gdns_version_string(),
-      gdns_version_number());
+  printf("%s\n", gdns_version_string());
   return 0;
 }
 ```
 
-`examples/version.c` is this program; `make examples` builds it.
-
-## The API so far
-
-- `core.h`: `GDNS_Result`, the result vocabulary every Ghoti.io library shares,
-  and `gdns_result_string`; the version of the linked library
-  (`gdns_version_string`, `gdns_version_number`) beside the `GDNS_VERSION_*`
-  macros of the headers.
-- `allocator.h`: `GDNS_Allocator`, which is cutil's `GCU_Allocator`, and
-  `gdns_allocator_default`.
-- `dns.h` includes everything.
-
-The design, and the conventions the code to come will follow, are in
-[documentation/design.md](documentation/design.md).
-
-## Building
-
-```bash
-export PKG_CONFIG_PATH="<prefix>/share/pkgconfig"
-make test PREFIX=<prefix>
+```
+0.0.0
 ```
 
-`<prefix>` holds the dependencies, installed by the suite's `install.sh` or by
-each library's `make install PREFIX=<prefix>`. Pass `PREFIX` on every make: it
-is also what gives the built programs their run path. Once installed, a program
-links with `pkg-config --cflags --libs ghoti.io-dns-0`.
+To build it, follow the [suite's instructions](https://github.com/Ghoti-io/suite)
+to install the libraries, then run:
 
-`make test` runs the unit tests and the gates: every exported symbol carries
-the version namespace (`check-symbols`), strict-aliasing warnings are armed
-(`check-aliasing`), every compile rule records its flags (`check-stamps`), the
-library includes and links nothing but its declared dependencies
-(`check-edges`), the examples build, and the ASan+UBSan test programs build
-(`check-sanitizer-build`). `make test-asan` and `make test-valgrind` run the
-tests under the sanitizers and Valgrind, and `make fuzz` runs the fuzz harness
-(it needs clang). `make help` lists every target.
+```bash
+cc -o version version.c $(pkg-config --cflags --libs ghoti.io-dns-0)
+```
+
+## Working on DNS
+
+For now it needs only [CUtil](https://github.com/Ghoti-io/cutil), which the
+suite installs for you. The tests need
+[GoogleTest](https://github.com/google/googletest). From the directory that
+holds `suite/` and `libs/`, after a local install:
+
+```bash
+export PKG_CONFIG_PATH="$PWD/.local/share/pkgconfig"
+make -C libs/dns test PREFIX="$PWD/.local"
+```
+
+`make help` lists everything else.
 
 ## License
 
-LGPL-3.0-only. `COPYING` holds the GPL-3.0 and `COPYING.LESSER` the LGPL-3.0
-that is written as additional permissions on top of it. Contributions are not
-being accepted at this time; `CONTRIBUTING.md` says why. `SECURITY.md` says how
-to report a vulnerability.
+LGPL-3.0-only. See [COPYING.LESSER](COPYING.LESSER) for the license, and
+[COPYING](COPYING) for the GPL text it is written as additional permissions
+on top of.
+
+Contributions are not being accepted at this time; see
+[CONTRIBUTING.md](CONTRIBUTING.md) for what is useful instead.
